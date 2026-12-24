@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "If you use this work, please cite it as below."
+title: "The maximum error of a truncated Niagara rule table"
+type: software
+authors:
+  - family-names: Ireland
+    given-names: Dylan
+version: 1.0.0
+date-released: 2026-12-24
+license: MIT
+abstract: >-
+  In 2021 Sadeh, Rottenstreich and Kaplan conjectured that the first n rules of the algorithm Niagara, which
+  computes tables of prefix rules for splitting traffic among servers, have a maximum error below the next power
+  of two above the smallest possible one. This repository has a paper that proves the conjecture, and two
+  programs that check it for small tables. Not peer reviewed. The programs are under the MIT License. The paper
+  and the text are under the Creative Commons Attribution 4.0 International License (CC BY 4.0).
+keywords:
+  - traffic splitting
+  - load balancing
+  - TCAM
+  - longest prefix match
+  - greedy algorithm

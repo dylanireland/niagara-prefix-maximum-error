@@ -1,0 +1,616 @@
+% The maximum error of a truncated Niagara rule table. Dylan Ireland, December 2026.
+% One file, the references are at the end. Compile with pdflatex, two runs.
+\documentclass[11pt,reqno]{amsart}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={The maximum error of a truncated Niagara rule table}, pdfauthor={Dylan Ireland}}
+
+\setlength{\textwidth}{6.5in}
+\setlength{\textheight}{9.3in}
+\calclayout
+\raggedbottom
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{conjecture}[theorem]{Conjecture}
+\numberwithin{equation}{section}
+
+\newcommand{\norm}[1]{\|#1\|}
+\newcommand{\one}{\mathbf 1}
+\newcommand{\file}[1]{\texttt{#1}}
+
+\title[Truncated Niagara tables]{The maximum error of a truncated Niagara rule table}
+\author{Dylan Ireland}
+\date{December 2026}
+\subjclass[2020]{68M10, 68W25, 11A63}
+\keywords{traffic splitting, load balancing, TCAM, longest prefix match, greedy algorithm, approximation}
+
+\begin{document}
+
+\begin{abstract}
+A network switch can divide traffic among $k$ servers with a table of prefix rules, but there is room for only a few
+rules. The algorithm Niagara of Kang et al.\ computes an exact table, and the simplest way to save rules is to keep only
+its first $n$ rules. Sadeh, Rottenstreich and Kaplan proved that this is optimal for the sum of the deviations of all servers.
+For the largest deviation of a single server they conjectured in 2021 that it stays below the next power of two above the
+smallest value that $n$ rules allow, so that less than a factor of two is lost. We prove this conjecture. In other words, for
+every power of two $t$ Niagara needs the smallest possible number of rules to bring all deviations below $t$. The proof is an
+induction over the powers of two, from large to small. It compares all ways of rounding the loads to multiples of $t$: a
+rounding that rounds up $r$ more of the servers with the largest remainders than Niagara does needs at least $r$ more rules.
+By an example of the same authors the factor two cannot be improved. We also derive the conjecture from their theorem on the
+sum of the deviations, and ask for the best factor for a given number of servers.
+\end{abstract}
+
+\maketitle
+
+\section{Introduction}
+
+\subsection{Splitting traffic with prefix rules}
+
+A switch in a computer network has to divide its traffic among $k$ servers, say in the proportion $7:6:3$. One way to do
+this is a table of rules. The switch reads $W$ bits of every packet, the \emph{address}, and we assume that all $N=2^W$
+addresses occur equally often. A \emph{rule} consists of a prefix, which is a string of at most $W$ bits, and a server. A
+packet goes to the server whose rule has the longest prefix with which its address begins. Such tables are kept in a
+special memory, called TCAM, which compares an address with all rules at once. This memory needs much power and serves
+other tasks as well, so there is room for only a few rules.
+
+Let $p_i$ be the number of addresses that server $i$ should get. The \emph{target} $p=(p_1,\dots,p_k)$ is a vector of
+nonnegative integers with sum $N$. There is always a table that gives every server exactly its share, but it may need up
+to $Wk$ rules \cite[Section V]{SRK23}. With fewer rules one has to accept errors.
+
+\subsection{An example}\label{sec:example}
+
+Let $W=4$ and $p=(7,6,3)$. Table~\ref{tab:example} shows how the algorithm Niagara of Kang, Ghobadi, Reumann, Shraer and
+Rexford \cite{KGRSR} builds a table for this target. The first rule has the empty prefix and gives all $16$ addresses to
+server~$1$, which has the largest share. Now server~$1$ has $9$ addresses too many, server~$2$ has $6$ too few and
+server~$3$ has $3$ too few. The second rule, with the prefix $0$, takes $8$ addresses from the server with the largest
+surplus and gives them to the server with the largest deficit. This goes on until every server has its share.
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{cccccc}
+\toprule
+rule & prefix & server & servers of the addresses $0000$ to $1111$ & deviations & maximum error\\
+\midrule
+1 & \texttt{****} & 1 & \texttt{1111 1111 1111 1111} & $(-9,6,3)$ & 9\\
+2 & \texttt{0***} & 2 & \texttt{2222 2222 1111 1111} & $(-1,-2,3)$ & 3\\
+3 & \texttt{000*} & 3 & \texttt{3322 2222 1111 1111} & $(-1,0,1)$ & 1\\
+4 & \texttt{1000} & 3 & \texttt{3322 2222 3111 1111} & $(0,0,0)$ & 0\\
+\bottomrule
+\end{tabular}
+\caption{Niagara for $W=4$ and $p=(7,6,3)$. Each line shows the state after the rules up to this line. Prefixes are filled
+up with stars. The deviation of a server is its share minus the number of addresses that it has.}
+\label{tab:example}
+\end{table}
+
+If there is room for only three rules, one can simply leave out the last one. Then server~$1$ has one address too many and
+server~$3$ has one too few, and no other table with three rules is better. In general something is lost. An example from
+\cite[Section II]{SRK22} is $W=3$ and $p=(4,1,1,1,1)$. The first two rules of Niagara give $4$ addresses each to the servers
+$1$ and $2$, so that server~$2$ has $3$ addresses too many. A table with the loads $(6,2,0,0,0)$ also needs only two rules,
+and there no server is off by more than $2$. The question of this paper is how much can be lost in this way.
+
+\subsection{Tables, sequences and Niagara}\label{sec:definitions}
+
+A \emph{table} is a finite set of rules with different prefixes. One of the rules has the empty prefix, so that every
+address has a server. The \emph{load} $q_i$ of server $i$ is the number of addresses that go to it, and its
+\emph{deviation} is $d_i=p_i-q_i$. The deviations add up to $0$. The \emph{maximum error} is $\norm d=\max_i|d_i|$, and the
+\emph{total deviation} is $\sum_i|d_i|$.
+
+Suppose that we add the rules of a table in the order of increasing length of their prefixes. The first rule gives all
+addresses to one server. When a rule with a prefix of length $\ell$ is added, the $2^{W-\ell}$ addresses that begin with this
+prefix have all belonged to the same server so far, and now they go to the server of the new rule. This leads to the
+following notion \cite{SRBKK}. A \emph{sequence of $n$ rules} consists of a first rule, which gives all $N$ addresses to one
+server, and of $n-1$ \emph{moves}. A move takes $2^x$ addresses from one server and gives them to another one, where $x$ is an
+integer with $0\le x\le W$, and $2^x$ is its \emph{size}. We only count: a sequence does not say which addresses are moved, and
+we even allow that a load becomes negative. So every table with $n$ rules has the loads of a sequence of at most $n$ rules.
+
+\emph{Niagara} computes a sequence for a given target. The first rule gives all addresses to a server with the largest
+$p_i$. As long as the deviations are not all $0$, the algorithm then takes a server $i$ with the largest deviation
+$d_i=a>0$ and a server $j$ with the smallest deviation $d_j=-b<0$, and moves $2^x$ addresses from $j$ to $i$, where $x$ is
+the largest integer that minimizes
+\begin{equation}\label{eq:choice}
+  |a-2^x|+|b-2^x| .
+\end{equation}
+Between servers with equal deviations any choice is allowed. It has no influence on the numbers that occur as deviations
+after each step. The sizes of the moves never increase \cite[Section 4.1]{KGRSR}, and the first $n$ rules do come from a
+table with at most $n$ rules \cite[Property 1]{SRK23}: before a move of size $2^x$ no prefix is longer than $W-x$, and
+server $j$, which has a positive load, has a whole block of $2^x$ addresses with a common prefix. (If there are fewer than $n$
+rules, we take all of them.)
+
+\subsection{The question}
+
+For a target $p$ and a number $n\ge1$ let $E_n$ be the smallest maximum error of a table with at most $n$ rules, and let
+$G_n$ be the maximum error of the first $n$ rules of Niagara. Kang et al.\ already proposed to keep only the rules with
+the shortest prefixes when the memory is too small \cite[Section 4.2]{KGRSR}. Sadeh, Rottenstreich, Barkan, Kanizo and
+Kaplan \cite{SRBKK} proved that the complete sequence of Niagara is as short as possible, so that $E_n=0$ implies $G_n=0$,
+and asked whether the first rules of such a sequence always give a good approximation in some norm. Sadeh, Rottenstreich
+and Kaplan \cite{SRK20,SRK22} found efficient algorithms for a table with at most $n$ rules and the smallest maximum error.
+They compared it with the first $n$ rules of Niagara. For random targets the difference is tiny. For the target
+$(2^{h+1},1,\dots,1)$ with $2^{h+1}+1$ servers, however, they found $G_2/E_2=2-2^{-h}$. The example above is the case $h=1$.
+They stated the following conjecture, in Section XIII-E of the preprint.
+
+\begin{conjecture}[Sadeh, Rottenstreich and Kaplan {\cite[Conjecture 1]{SRK22}}]\label{conj:SRK}
+Let $P$ be a partition and let $P'$ be its optimal approximation in $L_\infty$, with $n$ TCAM rules. Choose $h$ such that
+$2^h\le|P-P'|_\infty<2^{h+1}$. Then truncating a Niagara TCAM to $n$ rules induces a partition $P''$ such that
+$|P-P''|_\infty<2^{h+1}$.
+\end{conjecture}
+
+Here a partition is a vector of $k$ nonnegative integers with sum $2^W$, that is, a target or the loads of a table, and
+$|\cdot|_\infty$ is the maximum error. So the conjecture says that $2^h\le E_n<2^{h+1}$ implies $G_n<2^{h+1}$.
+
+For the total deviation the same authors proved that the first $n$ rules of Niagara are optimal
+\cite{SRKi,SRK23}, see Theorem~\ref{thm:total} below. They remarked that a table which is optimal for one of the two
+measures is optimal for the other one up to the factor $k$, that much more seems to be true, and asked how similar the two
+measures really are \cite[Sections V and VII]{SRK23}.
+
+\subsection{The result}
+
+\begin{theorem}\label{thm:main}
+Let $p$ be a target, and let $m\ge0$ and $n\ge1$ be integers. If some sequence of at most $n$ rules has maximum error less
+than $2^m$, then the first $n$ rules of Niagara have maximum error less than $2^m$.
+\end{theorem}
+
+So for every power of two $t$ Niagara needs the smallest possible number of rules to bring the maximum error below $t$,
+and it does this for all $t$ in the same run. For $t=1$ this is the theorem of \cite{SRBKK} mentioned above.
+
+\begin{corollary}\label{cor:conj}
+Conjecture~\ref{conj:SRK} is true. If $E_n=0$, then $G_n=0$. If $2^h\le E_n<2^{h+1}$, then
+\[
+  G_n\le2^{h+1}-1\le(2-2^{-h})\,E_n<2E_n .
+\]
+\end{corollary}
+
+\begin{proof}
+Every table with at most $n$ rules has the loads of a sequence of at most $n$ rules. So we can apply the theorem with $m=0$
+if $E_n=0$, and with $m=h+1$ if $2^h\le E_n<2^{h+1}$. All deviations are integers. Hence $G_n<2^{h+1}$ means
+$G_n\le2^{h+1}-1$, and this is $(2-2^{-h})2^h\le(2-2^{-h})E_n$.
+\end{proof}
+
+The example of \cite{SRK22} has $E_2=2^h$ and $G_2=2^{h+1}-1$, see Section~\ref{sec:sharp}. So for every $h$ both bounds
+are attained, and the factor two cannot be improved.
+
+\subsection{The idea of the proof}
+
+Let $t$ be a power of two. A sequence with maximum error less than $t$ can be changed into one with the same property and
+not more rules in which all moves have size at least $t$ (Lemma~\ref{lem:rounding}). Then all loads are multiples of $t$,
+and every $p_i/t$ is rounded up or down to a neighboring integer. So we have to compare the numbers of rules that the
+different ways of rounding need. Niagara finds one of them, and we prove by induction, from $t=N$ down to $t=1$, that no
+other one needs fewer rules. For the induction one also has to know how much more the others cost. Let $H$ consist of the
+servers with the largest remainders of $p_i$ modulo $t$. If a rounding rounds up $r$ more servers of $H$ than Niagara does,
+then it needs at least $r$ more rules (Proposition~\ref{prop:main}). This proof is in Sections~\ref{sec:facts}
+to~\ref{sec:induction} and uses nothing from the literature. Section~\ref{sec:second} contains a shorter one that uses the
+theorem on the total deviation.
+
+\section{Simple facts on Niagara}\label{sec:facts}
+
+In this lemma the deviations may be any real numbers with sum $0$, and $x$ may be any integer. We shall need this in
+Section~\ref{sec:second}.
+
+\begin{lemma}\label{lem:step}
+Suppose that at some moment the largest deviation is $a>0$, the smallest one is $-b<0$, and Niagara makes a move of size
+$2^x$. Put $\alpha=\min(a,b)$ and $\beta=\max(a,b)=\norm d$.
+\begin{enumerate}
+\item[(a)] If the interval $[\alpha,\beta]$ contains a power of two, then $2^x$ is the largest one in it. Otherwise there
+is an integer $y$ with $2^y<\alpha\le\beta<2^{y+1}$. In this case $2^x=2^{y+1}$ if $a+b\ge3\cdot2^y$, and $2^x=2^y$ if
+$a+b<3\cdot2^y$.
+\item[(b)] The two new deviations have absolute values less than $\beta$. So the maximum error never increases.
+\item[(c)] If $\norm d\ge2^m$, then $2^x\ge2^m$.
+\item[(d)] The total deviation becomes smaller. So Niagara stops if the target consists of integers.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(a) The function $s\mapsto|a-s|+|b-s|$ is constant on $[\alpha,\beta]$, strictly decreasing to the left of this interval
+and strictly increasing to the right of it. This proves the first statement. In the second case only $2^y$ and $2^{y+1}$
+can be minimizers. The two values are $a+b-2^{y+1}$ and $2^{y+2}-(a+b)$, and the second one is not larger than the first
+one if and only if $a+b\ge3\cdot2^y$.
+
+(b), (d) The new deviations are $a-2^x$ and $2^x-b$. In the first case of (a) both have absolute value at most
+$\beta-\alpha$, and the sum of the two absolute values falls from $\alpha+\beta$ to $\beta-\alpha$. In the second case
+$a$ and $b$ lie between $2^y$ and $2^{y+1}$. So both new absolute values are less than $2^y$, and both old ones are greater.
+
+(c) In the first case $2^x$ is the largest power of two that is at most $\beta$, and $2^m$ is such a power. In the second
+case $2^m\le\beta<2^{y+1}$ gives $2^m\le2^y\le2^x$.
+\end{proof}
+
+After the first rule all deviations lie between $-N$ and $N$, and by (b) this remains so. For a target of integers we have
+$a,b\ge1$, and (a) shows that $1\le2^x\le N$, as we required for a move.
+
+\section{Large moves are enough}\label{sec:rounding}
+
+Let $t=2^m\le N$. We write
+\begin{equation}\label{eq:level}
+  p_i=t(u_i+f_i)\quad\text{with an integer $u_i$ and }0\le f_i<1,\qquad F=\sum_if_i,\qquad A=\{i:f_i>0\}.
+\end{equation}
+The number $F$ is an integer, because $N$ is a multiple of $t$. We say that these are the numbers of \emph{level} $m$ and
+write $F_m$ and $A_m$ if the level is not clear. Let $u=(u_1,\dots,u_k)$. For a set $S$ of servers let $\one_S$ be the vector
+with entries $1$ for $i\in S$ and $0$ for the other $i$.
+
+Suppose that all loads $q_i$ are multiples of $t$. The inequality $|p_i-q_i|<t$ means that the integer $q_i/t$ lies
+strictly between $u_i+f_i-1$ and $u_i+f_i+1$. So it is $u_i$ or $u_i+1$ if $f_i>0$, and $u_i$ if $f_i=0$. Since the loads
+add up to $N$, the maximum error is less than $t$ if and only if
+\begin{equation}\label{eq:rounded}
+  q=t(u+\one_S)\qquad\text{for a set }S\subseteq A\text{ with }|S|=F .
+\end{equation}
+The servers in $S$ are rounded up, the others are rounded down.
+
+\begin{lemma}\label{lem:disjoint}
+Let $c$ be a power of two with $2c\le N$. For every sequence in which all moves have size at least $c$ there is another
+one with the same loads, not more rules and the same property, in which every server takes part in at most one move of size
+$c$.
+\end{lemma}
+
+\begin{proof}
+Suppose that server $v$ takes part in two moves of size $c$. We write $u\to v$ for a move from $u$ to $v$. If the two
+moves are $u\to v$ and $v\to w$, we replace them by one move $u\to w$ of size $c$, or by nothing if $u=w$. If they are
+$v\to u$ and $v\to w$, we replace them by a move $v\to u$ of size $2c$ and a move $u\to w$ of size $c$. If they are
+$u\to v$ and $w\to v$, we replace them by a move $u\to v$ of size $2c$ and a move $w\to u$ of size $c$. In the last two
+cases the second move is left out if $u=w$. The loads do not change, the number of moves does not grow, and the number of
+moves of size $c$ becomes smaller. So after finitely many steps no such server is left.
+\end{proof}
+
+\begin{lemma}\label{lem:rounding}
+Let $t=2^m\le N$. If some sequence of $n$ rules has maximum error less than $t$, then there is a sequence of at most $n$
+rules with maximum error less than $t$ in which all moves have size at least $t$.
+\end{lemma}
+
+\begin{proof}
+Let $c$ be the smallest size of a move, and suppose that $c<t$. By Lemma~\ref{lem:disjoint} we may assume that the moves of
+size $c$ are $v_s\to w_s$ for $s=1,\dots,e$ with $2e$ different servers. We delete these moves. Then the deviations of the
+$v_s$ fall by $c$, and those of the $w_s$ grow by $c$. Some servers may now be \emph{bad}, that is, have a deviation of
+absolute value at least $t$. The bad servers with negative deviation are among the $v_s$, and their deviations are greater
+than $-t-c$. Those with positive deviation are among the $w_s$, and their deviations are less than $t+c$. So there are at most
+$e$ of each kind.
+
+As long as there are bad servers, we add a move $v\to w$ of size $2c\le t$. It raises the deviation of $v$ by $2c$ and lowers
+that of $w$ by $2c$. For $v$ we take a bad server with negative deviation, and if there is none, any server with negative
+deviation. For $w$ we take a bad server with positive deviation, and if there is none, any server with positive deviation.
+Such servers exist because the deviations add up to $0$. A bad server $v$ gets a deviation in $(-t+c,-t+2c]$, and a server $v$
+that is not bad gets one in $(-t+2c,2c)$. A bad server $w$ gets one in $[t-2c,t-c)$, and a server $w$ that is not bad gets one
+in $(-2c,t-2c)$. All these intervals are contained in $(-t,t)$. So each move repairs one bad server of each kind that is
+present, no new bad servers appear, and at most $e$ moves are added. The new sequence has at most $n$ rules, its maximum error
+is less than $t$, and all its moves have size at least $2c$. We repeat this until all moves have size at least $t$.
+\end{proof}
+
+\section{The cost of a rounding}\label{sec:cost}
+
+Let $t=2^m\le N$. For a set $S\subseteq A_m$ with $|S|=F_m$ let $c_m(S)$ be the smallest number of rules of a sequence that
+has the loads $t(u+\one_S)$ and in which all moves have size at least $t$. Such sequences exist, since the loads are
+multiples of $t$. Let $T_m$ be the smallest number such that the first $T_m$ rules of Niagara have maximum error less than
+$t$. By Lemma~\ref{lem:step}(c) all moves among these rules have size at least $t$. So the loads are multiples of $t$, and
+by \eqref{eq:rounded} they are $t(u+\one_{R_m})$ for a set $R_m\subseteq A_m$ with $|R_m|=F_m$. This is the rounding that
+Niagara finds.
+
+A \emph{top set} of level $m$ is the empty set or a set $\{i:f_i\ge\theta\}$ with a real number $\theta>0$. So a top set
+consists of the servers with the largest $f_i$, and all servers in it belong to $A_m$.
+
+\begin{proposition}\label{prop:main}
+Let $2^m\le N$. For every set $S\subseteq A_m$ with $|S|=F_m$ and every top set $H$ of level $m$ we have
+\[
+  c_m(S)-|S\cap H|\ge T_m-|R_m\cap H| .
+\]
+\end{proposition}
+
+The proof is in the next section. For $H=\emptyset$ the proposition says that no rounding needs fewer rules than the one
+that Niagara finds. This gives the theorem.
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}]
+If $2^m>N$, then the maximum error of Niagara is at most $N<2^m$ after the first rule, and by Lemma~\ref{lem:step}(b)
+it stays so. If $2^m\le N$, then by Lemma~\ref{lem:rounding} and \eqref{eq:rounded} there is a set $S\subseteq A_m$ with
+$|S|=F_m$ and $c_m(S)\le n$. By Proposition~\ref{prop:main} with $H=\emptyset$ we get $T_m\le n$. After $T_m$ rules the
+maximum error of Niagara is less than $2^m$, and by Lemma~\ref{lem:step}(b) it stays so.
+\end{proof}
+
+\section{The induction}\label{sec:induction}
+
+We prove Proposition~\ref{prop:main} by induction on $m$, from $m=W$ down to $m=0$.
+
+\subsection{The highest level}
+
+Let $m=W$, so $t=N$. If some $p_i$ is $N$, then all $f_i$ are $0$ and $S=R_W=H=\emptyset$. One rule is enough both for $S$ and for
+Niagara, and both sides are equal to $1$. Otherwise all $u_i$ are $0$, $f_i=p_i/N$ and $F_W=1$. Then $S=\{i\}$ with $p_i>0$, and
+$c_W(S)=1$. After the first rule of Niagara the maximum error is less than $N$. So $T_W=1$, and $R_W$ consists of a server with
+the largest $p_i$, which lies in every nonempty top set. Hence $|R_W\cap H|\ge|S\cap H|$.
+
+\subsection{Notation for the step}
+
+Now let $2^{m+1}\le N$, and suppose that the proposition holds for $m+1$. We put $t=2^m$ and write $u_i,f_i,F,A,T,R$ and
+$c(S)$ for the objects of level $m$. The objects of level $m+1$ get a prime: $p_i=2t(u'_i+f'_i)$, and so on. Let
+$S\subseteq A$ with $|S|=F$, and let $H$ be a top set of level $m$.
+
+For a statement $X$ let $[X]=1$ if $X$ is true and $[X]=0$ otherwise. Let $B$ be the set of all $i$ with $f'_i\ge\frac12$. Then
+\begin{equation}\label{eq:digits}
+  u_i=2u'_i+[i\in B],\qquad f_i=2f'_i-[i\in B],\qquad F=2F'-|B| .
+\end{equation}
+We put $e=F'-|B|$. This number may be negative, and $F=F'+e$. From \eqref{eq:digits} we see that $A'=A\cup B$. We divide
+this set into the five classes
+\[
+  C_1=B\cap H,\quad C_2=(B\cap A)\setminus H,\quad C_3=B\setminus A,\quad C_4=H\setminus B,\quad C_5=A\setminus(B\cup H).
+\]
+If $H$ is given by $\theta$, then $f'_i=\frac12(f_i+[i\in B])$ is at least $\frac12(1+\theta)$ in $C_1$, between $\frac12$
+and this number in $C_2$, equal to $\frac12$ in $C_3$, at least $\frac12\theta$ and less than $\frac12$ in $C_4$, and
+positive but less than $\frac12\theta$ in $C_5$. Therefore
+\begin{equation}\label{eq:tops}
+  C_1,\qquad C_1\cup C_2,\qquad C_1\cup C_2\cup C_3=B,\qquad C_1\cup C_2\cup C_3\cup C_4=B\cup H
+\end{equation}
+are top sets of level $m+1$. This is also true for $H=\emptyset$, when $C_1$ and $C_4$ are empty.
+
+Let $k_j=|C_j|$ and $r_j=|R'\cap C_j|$ for $j=1,\dots,5$. Then $r_1+\dots+r_5=F'$. We shall compare both sides of the
+proposition with the four numbers
+\begin{equation}\label{eq:K}
+\begin{aligned}
+  K_1&=r_3+r_4+r_5-k_1-k_4,&\qquad K_2&=-r_1-e,\\
+  K_3&=r_5-k_1-e,&K_4&=-(r_1+r_2+r_3)-2e .
+\end{aligned}
+\end{equation}
+
+\subsection{The other roundings}
+
+We show that
+\begin{equation}\label{eq:lower}
+  c(S)-|S\cap H|\ge T'+\max(K_1,K_2,K_3,K_4) .
+\end{equation}
+Take a sequence of $c(S)$ rules with the loads $t(u+\one_S)$ in which all moves have size at least $t$. By
+Lemma~\ref{lem:disjoint} we may assume that every server takes part in at most one move of size $t$. The first rule and the
+larger moves contribute multiples of $2t$ to every load. By \eqref{eq:digits} the load of server $i$ is
+$t(2u'_i+[i\in B]+[i\in S])$. So the servers that take part in a move of size $t$ are exactly those that lie in one of the
+sets $B$ and $S$ but not in both. The number of these moves is half the number of these servers. Because of
+$|B|+|S|=|B|+F=2F'$ it is $F'-|B\cap S|$. Without these moves the load of $i$ is $2t(u'_i+1)$ if $i\in B\cap S$, it is $2tu'_i$
+if $i\notin B\cup S$, and it is one of these two numbers if $i$ lies in exactly one of the two sets. So it is
+$2t(u'_i+[i\in S'])$ with a set $S'$ such that
+\begin{equation}\label{eq:between}
+  B\cap S\subseteq S'\subseteq B\cup S .
+\end{equation}
+The loads add up to $N$, therefore $|S'|=F'$. Moreover $S'\subseteq A'$. All remaining moves have size at least $2t$, so
+\begin{equation}\label{eq:costs}
+  c(S)\ge c'(S')+F'-|B\cap S| .
+\end{equation}
+
+Let $s_j=|S\cap C_j|$ and $y_j=|S'\cap C_j|$. We have $s_3=0$, $s_1+s_2+s_4+s_5=F=F'+e$ and $y_1+\dots+y_5=F'$. From
+\eqref{eq:between} we get $s_1\le y_1$, $s_2\le y_2$, $s_4\ge y_4$ and $s_5\ge y_5$, and of course $s_4\le k_4$. The
+induction hypothesis for $S'$ and the four top sets \eqref{eq:tops} says that $c'(S')-T'$ is at least as large as each of
+the numbers
+\begin{equation}\label{eq:hyp}
+\begin{gathered}
+  y_1-r_1,\qquad (y_1+y_2)-(r_1+r_2)=(r_3+r_4+r_5)-(y_3+y_4+y_5),\\
+  (y_1+y_2+y_3)-(r_1+r_2+r_3),\qquad (y_1+\dots+y_4)-(r_1+\dots+r_4)=r_5-y_5 .
+\end{gathered}
+\end{equation}
+Put $K=F'-|B\cap S|-|S\cap H|=F'-(s_1+s_2)-(s_1+s_4)$. We estimate this number in three ways:
+\begin{align}
+  K&\ge F'-2y_1-y_2-k_4=y_3+y_4+y_5-y_1-k_4,\label{eq:Ka}\\
+  K&=s_5-s_1-e\ge y_5-y_1-e,\label{eq:Kb}\\
+  K&=s_2+s_4+2s_5-F'-2e\ge y_4+2y_5-F'-2e=y_5-(y_1+y_2+y_3)-2e .\label{eq:Kc}
+\end{align}
+By \eqref{eq:costs} the number $c(S)-|S\cap H|-T'$ is at least $\bigl(c'(S')-T'\bigr)+K$. The second number in \eqref{eq:hyp}
+and \eqref{eq:Ka} add up to $r_3+r_4+r_5-y_1-k_4\ge K_1$. The first one and \eqref{eq:Kb} add up to $y_5-r_1-e\ge K_2$, the
+fourth one and \eqref{eq:Kb} to $r_5-y_1-e\ge K_3$, and the third one and \eqref{eq:Kc} to $y_5-(r_1+r_2+r_3)-2e\ge K_4$. Here
+we used $y_1\le k_1$ and $y_5\ge0$. This proves \eqref{eq:lower}.
+
+\subsection{Niagara between the levels}
+
+It remains to show that $T-|R\cap H|\le T'+\max(K_1,K_2,K_3,K_4)$. Clearly $T'\le T$. After its first $T'$ rules Niagara has
+the loads $2t(u'_i+[i\in R'])$, and by \eqref{eq:digits} the deviations are
+\begin{equation}\label{eq:start}
+  d_i=t\bigl(f_i+[i\in B]-2[i\in R']\bigr).
+\end{equation}
+From now on, as long as the maximum error is at least $t$, the sizes are multiples of $t$, and $d_i/t-f_i$ remains an
+integer. We call a server \emph{high} if $d_i\ge t$ and \emph{low} if $d_i\le-t$. All other servers are \emph{down}, which
+means $d_i=tf_i$, or \emph{up}, which means $f_i>0$ and $d_i=t(f_i-1)$. By \eqref{eq:start} the state after $T'$ rules is as
+follows. The servers of $C_1$ and $C_2$ are high with $d_i=t(f_i+1)$, but up if they are in $R'$. Those of $C_3$ are high with
+$d_i=t$, but low with $d_i=-t$ if they are in $R'$. Those of $C_4$ and $C_5$ are down, but low with $d_i=t(f_i-2)$ if they
+are in $R'$. All others are down. Let $h$ and $l$ be the numbers of high and low servers at this moment. Because of
+$F'=|B|+e$ we have
+\begin{equation}\label{eq:hl}
+  h=|B|-(r_1+r_2+r_3)=r_4+r_5-e,\qquad l=r_3+r_4+r_5,\qquad l-h=r_3+e .
+\end{equation}
+
+\medskip
+\emph{First phase.} As long as there are high and low servers, Niagara moves from a low server $j$ to a high server $i$.
+The high servers come in decreasing order of $f_i$. Of the low servers those with $d_j=t(f_j-2)$ come first, in increasing
+order of $f_j$, and those with $d_j=-t$ come last. We have $a=t(1+f_i)<2t$. If $b=t(2-f_j)$, then by
+Lemma~\ref{lem:step}(a) the size is $2t$ for $f_i\ge f_j$ and $t$ for $f_i<f_j$. (If $f_i>0$, compare $a+b$ with $3t$. If
+$f_i=0$, then $a=t$.) In the first case $i$ is up and $j$ is down afterwards, in the second case it is the other way round.
+If $b=t$, then the size is $t$, and both servers are down afterwards. So every move repairs one high and one low server, and
+the phase has $\min(h,l)$ moves.
+
+Let $M$ be the number of servers of $H$ that are up or low at the end of this phase. We claim that
+\begin{equation}\label{eq:M}
+  M=\min(k_1+r_4,\;r_1+r_4+r_5) .
+\end{equation}
+After $T'$ rules $r_1$ servers of $H$ are up, $k_1-r_1$ are high, $r_4$ are low, and the rest is down. The high servers of $H$
+come before the other high servers, and the low servers come in the order $C_5$, $C_4$, $C_3$. When two servers of $H$ meet, one
+of them is up afterwards and the other one is down. When a server of $H$ meets a server outside $H$, it has the larger $f$ and
+is up afterwards, unless the other one is a low server of $C_3$. In this case it is down.
+
+Suppose first that $k_1-r_1\le r_5$. Then all high servers of $H$ meet servers of $C_5$, and the low servers of $H$ meet servers
+outside $H$ or nobody. So all $k_1-r_1+r_4$ of them are up or still low, and $M=k_1+r_4$. Now let $k_1-r_1>r_5$. Then the first
+$r_5$ high servers of $H$ meet servers of $C_5$ and are up. For each of the other $k_1-r_1-r_5$ high servers of $H$ exactly one
+server of $H$ does not count for $M$: if the high server meets a server of $C_4$, one of the two is down, if it meets a server of
+$C_3$, it is down itself, and if it meets nobody, it is still high. So $M=k_1+r_4-(k_1-r_1-r_5)$. This proves \eqref{eq:M}, and
+with \eqref{eq:hl} we get $h-M=\max(r_5-k_1-e,\,-r_1-e)=\max(K_3,K_2)$.
+
+\medskip
+\emph{Second phase, first case: $l\ge h$.} Now there is no high server, and $l-h$ servers are low. As long as there is a low
+server, we have $t\le b<2t$, and $0<a<t$ because the deviations add up to $0$ and no server is high. So $a=tf_i$, where $i$ has
+the largest $f_i$ among the servers that are down, and the size of the move is $t$. Afterwards $i$ is up. The low server is up if
+its deviation was $t(f_j-2)$, and down if it was $-t$. So after $l-h$ moves the maximum error is less than $t$ for the first time,
+and $T=T'+l$. All low servers of $H$ come up in this phase. Moreover each move brings up a server that was down, and this server
+belongs to $H$ as long as some server of $H$ is down. At the beginning these are $|H|-M=k_1+k_4-M$ servers. Hence
+$|R\cap H|=\min(M+l-h,\,k_1+k_4)$, and $T-|R\cap H|=T'+\max(h-M,\,l-k_1-k_4)=T'+\max(K_1,K_2,K_3)$.
+
+\medskip
+\emph{Second phase, second case: $l<h$.} Now there is no low server, and $h-l$ servers are high. As long as there is a high
+server, we have $t\le a<2t$ and $0<b<t$. So $b=t(1-f_j)$, where $j$ has the smallest $f_j$ among the servers that are up, and the
+size of the move is $t$. Afterwards both servers are down. So after $h-l$ moves the maximum error is less than $t$ for the first
+time, and $T=T'+h$. At the beginning $M$ servers of $H$ are up. No server comes up in this phase, and a server of $H$ goes down
+only when no server outside $H$ is up any more. At the end $R$ is the set of the servers that are up, and $|R|=F$. Hence
+$|R\cap H|=\min(M,F)$. By \eqref{eq:hl} we have $h-F=r_4+r_5-e-(F'+e)=K_4$, and so
+$T-|R\cap H|=T'+\max(h-M,\,h-F)=T'+\max(K_2,K_3,K_4)$.
+
+In both cases $T-|R\cap H|\le T'+\max(K_1,K_2,K_3,K_4)$. Together with \eqref{eq:lower} this is the statement for level $m$,
+and Proposition~\ref{prop:main} is proved.\qed
+
+\section{A second proof from the theorem on the total deviation}\label{sec:second}
+
+In this section targets may consist of real numbers. Niagara is defined as before, but $x$ runs through all integers in
+\eqref{eq:choice}. The sequences are the same as before, so the sizes of their moves are $1,2,4,\dots,2^W$.
+
+\begin{theorem}[Sadeh, Rottenstreich and Kaplan {\cite[Theorem 1]{SRK23}}]\label{thm:total}
+Let $p$ be a vector of nonnegative real numbers with sum $N$. For every $n$ the total deviation of the first $n$ rules of
+Niagara is at most the total deviation of every sequence of at most $n$ rules.
+\end{theorem}
+
+If \eqref{eq:choice} leads to a size less than $1$, the algorithm has to be changed, see \cite{SRK23}. By
+Lemma~\ref{lem:step}(c) this does not happen as long as the maximum error is at least $1$, and we shall look only at such
+moves. The theorem was first published in \cite{SRKi}.
+
+\begin{proof}[Second proof of Theorem~\ref{thm:main}]
+Suppose that the theorem is false for $p$, $m$ and $n$. Let $t=2^m$. As before we have $t\le N$, and by
+Lemma~\ref{lem:rounding} and \eqref{eq:rounded} there is a sequence of at most $n$ rules with the loads $t(u+\one_S)$, where
+$S\subseteq A$ and $|S|=F$. By Lemma~\ref{lem:step}(b) the maximum error of Niagara is at least $t$ after each of its first
+$n$ rules. So all these rules have sizes at least $t$, and after $n$ rules the deviations are $t(f_i+c_i)$ with integers $c_i$.
+The sum of the $c_i$ is $-F$.
+
+If $A$ is empty, then the first sequence reaches the target exactly, and by Theorem~\ref{thm:total} Niagara does the same, a
+contradiction. So let $A$ be nonempty. Then $0<F<|A|$. We put $\varphi=F/|A|$, choose $\varepsilon$ with $0<\varepsilon<1$, and
+compare $p=t(u+f)$ with the target $\tilde p=t(u+g)$, where $g_i=(1-\varepsilon)\varphi+\varepsilon f_i$ for $i\in A$ and $g_i=0$
+for $i\notin A$. We have $0<g_i<1$ for $i\in A$, the sum of all $g_i$ is $F$, and the $g_i$ are in the same order as the $f_i$,
+that is, $g_i<g_j$ if and only if $f_i<f_j$.
+
+We claim that the first $n$ rules of Niagara are the same for $p$ and $\tilde p$, if the choices between equal deviations are
+made in the same way. For the first rule this is clear. Suppose that this is true for the rules so far, fewer than $n$. Then the
+deviations are $t(f_i+z_i)$ for $p$ and $t(g_i+z_i)$ for $\tilde p$ with the same integers $z_i$. Which of two deviations is
+larger, whether a deviation is less than, equal to or greater than a given multiple of $t$, and whether the difference of two
+deviations is at least a given multiple of $t$, all this depends only on the $z_i$, on the set $A$ and on the order of the $f_i$.
+So it is the same for $p$ and for $\tilde p$. Hence the maximum error is at least $t$ for $\tilde p$ as well, and the next move
+has the same two servers. Its size depends only on comparisons of $a$, $b$ and $a+b$ with multiples of $t$, because smaller powers
+of two do not matter in Lemma~\ref{lem:step}(a): if one of them lies in $[\alpha,\beta]$, then so does $t$, and in the second case
+$2^y\ge t$. So the size is the same, too.
+
+So after $n$ rules of Niagara the deviations for $\tilde p$ are $t(g_i+c_i)$, while the sequence with the loads $t(u+\one_S)$ has
+the deviations $t(g_i-1)$ for $i\in S$ and $tg_i$ for the other $i$. By Theorem~\ref{thm:total} for $\tilde p$ we get
+$\sum_i|g_i+c_i|\le\sum_{i\in A\setminus S}g_i+\sum_{i\in S}(1-g_i)$. The $c_i$ do not depend on $\varepsilon$. If $\varepsilon$
+tends to $0$, then $g_i$ tends to $\varphi$ for $i\in A$, and we get
+\begin{equation}\label{eq:limit}
+  \sum_{i\in A}|\varphi+c_i|+\sum_{i\notin A}|c_i|\le(|A|-F)\varphi+F(1-\varphi)=2F(1-\varphi).
+\end{equation}
+The numbers in this sum, without the absolute values, add up to $|A|\varphi-F=0$. So the positive ones add up to at most
+$F(1-\varphi)=(|A|-F)\varphi$, and the negative ones to at least $-F(1-\varphi)$. For $i\in A$ we have $\varphi+c_i\ge\varphi$ if
+$c_i\ge0$, and $\varphi+c_i\le-(1-\varphi)$ if $c_i\le-1$. Hence $A$ has at most $|A|-F$ servers of the first kind and at most $F$
+of the second kind. Together these are $|A|$ servers, so equality holds everywhere: we have $c_i=0$ for the first kind, $c_i=-1$
+for the second kind, and $c_i=0$ for $i\notin A$. But then all deviations $t(f_i+c_i)$ have absolute value less than $t$, a
+contradiction.
+\end{proof}
+
+\section{Remarks}\label{sec:remarks}
+
+\subsection{The factor two}\label{sec:sharp}
+
+Let $h\ge0$, $N=2^{h+2}$, and let $p=(2^{h+1},1,\dots,1)$ with $2^{h+1}$ ones. This is the example of
+\cite[Section XIII-E]{SRK22}. After the first rule of Niagara the deviations are $-2^{h+1},1,\dots,1$. So $a=1$ and
+$b=2^{h+1}$, the second rule moves $2^{h+1}$ addresses, and $G_2=2^{h+1}-1$. A move of size $2^h$ gives the deviations
+$-2^h,1-2^h,1,\dots,1$ instead, so $E_2\le2^h$. By Theorem~\ref{thm:main} with $m=h$ we cannot have $E_2<2^h$. Therefore
+$E_2=2^h$.
+
+\subsection{Up to three servers}\label{sec:three}
+
+For $k\le3$ nothing is lost: among at most three numbers with sum $0$ the largest absolute value is the sum of the other ones. So
+the maximum error is half of the total deviation, and Theorem~\ref{thm:total} gives $G_n=E_n$ for all $n$. With four servers
+this is no longer true. For $W=4$ and $p=(8,3,3,2)$ the second rule of Niagara moves $8$ addresses, and one server gets $5$ too
+many. A move of size $4$ would have led to the maximum error $4$.
+
+\subsection{The choice of the largest size}\label{sec:choice}
+
+A small total deviation alone does not give a small maximum error. Let $n\ge2$, $s\ge0$, $r=n2^s<N$, and let
+$p=(N-r,1,\dots,1)$ with $r$ ones. After $n$ rules at most $n$ servers have a positive load. So at least $r+1-n$ deviations are
+at least $1$, and the total deviation is at least $2(r+1-n)$. This value is attained if server $1$ gets the first rule and then
+gives single addresses to $n-1$ other servers. The maximum error is $r+1-n$. With moves of size $2^s$ it is only $2^s$, nearly $n$
+times less if $s$ is large. The single moves are what Niagara would do if $x$ were the smallest and not the largest integer that
+minimizes \eqref{eq:choice}.
+
+\subsection{Targets that are not integers}\label{sec:real}
+
+A proportion like $2:3:5$ leads to a real target $p$. For real targets with sum $N$ and for all $m\ge0$
+Theorem~\ref{thm:main} holds with the same proof, because $F$ is still an integer and only moves are used that are made while
+the maximum error is at least $1$. So $E_n\ge1$ implies $G_n<2E_n$, and $E_n<1$ implies $G_n<1$.
+
+\section{Open questions}\label{sec:open}
+
+\subsection{The best factor for a given number of servers}\label{sec:factor}
+
+Let $k\ge3$ and $W\ge2$. Let $p_1=N/2$, and divide the other half of the addresses as evenly as possible among the other
+$k-1$ servers. The largest of their shares is $z=\lceil N/(2k-2)\rceil\le N/4$. As in Section~\ref{sec:sharp} the second
+rule of Niagara moves $N/2$ addresses, which gives $G_2=N/2-z$, while a move of size $N/4$ gives $E_2=N/4$. So
+\begin{equation}\label{eq:ratio}
+  \frac{G_2}{E_2}=\frac{N/2-z}{N/4}=2-\frac{4z}N .
+\end{equation}
+For fixed $k$ this tends to $2-2/(k-1)$ if $W$ grows. We computed the largest value of $G_n/E_n$ for all targets with
+$3\le k\le2^W\le32$, with $W=6$ and $3\le k\le8$, and with $W=7$ and $3\le k\le5$. It is always equal to \eqref{eq:ratio}. Is this
+true in general? Then $2-2/(k-1)$ would be the best factor for $k\ge3$ servers. For $k=3$ it is, by Section~\ref{sec:three}.
+
+\subsection{The largest overload}\label{sec:overload}
+
+In \cite{SRK22} the authors also study the largest overload $\max_i(q_i-p_i)$ of a table. If some table with at most $n$ rules
+has largest overload less than $2^m$, is this also true for the first $n$ rules of Niagara? For all targets that were just
+mentioned the answer is yes. The proofs above do not apply, because a server may now get much less than its share. For
+$p=(2,3,3)$, for example, the loads $(0,4,4)$ have the smallest overload that is possible with two rules.
+
+\section{Programs}\label{sec:programs}
+
+Two Python programs accompany this paper as ancillary files. They need no other packages, compute with integers and run for
+less than a minute each. The program \file{verify.py} knows only the definitions of Section~\ref{sec:definitions}. It finds the
+smallest maximum error for every $n$ by a search over all sequences with loads between $-N$ and $2N$, up to $N=32$ for $k\le3$,
+$N=16$ for $k=4$ and $N=8$ for $k=5$, and by a search over all sequences without negative loads, which include all tables, for
+$N\le16$ and all $k\le N$, for $N=32$ and $k\le7$, and for $N=64$ and $k\le4$. With these numbers it checks
+Theorem~\ref{thm:main}, Corollary~\ref{cor:conj}, formula \eqref{eq:ratio} for the largest ratio, the statement in
+Section~\ref{sec:overload} and the examples. For $N\le16$ it also writes the rules of Niagara as prefix rules and looks up all
+addresses. The program \file{second\_check.py} shares no code with the first one and tests the steps of the proofs:
+Lemma~\ref{lem:step}, Proposition~\ref{prop:main} for all $S$ and $H$ in small cases and for random targets, the numbers of
+Section~\ref{sec:induction} for Niagara, Theorem~\ref{thm:total} in small cases, and the claim on $\tilde p$ in
+Section~\ref{sec:second}. The larger cases of Section~\ref{sec:open} were computed with a faster program in C++, which is not
+part of the ancillary files.
+
+\section*{Acknowledgments}
+
+The proofs, the programs and the text were made with generative AI tools under the author's direction. The author takes full
+responsibility for the contents.
+
+\begin{thebibliography}{9}
+
+\bibitem{KGRSR}
+N. Kang, M. Ghobadi, J. Reumann, A. Shraer and J. Rexford, \emph{Efficient traffic splitting on commodity switches}, in:
+Proceedings of the 11th ACM Conference on Emerging Networking Experiments and Technologies (CoNEXT 2015), 2015, 13 pages.
+\href{https://doi.org/10.1145/2716281.2836091}{doi:10.1145/2716281.2836091}.
+
+\bibitem{SRBKK}
+Y. Sadeh, O. Rottenstreich, A. Barkan, Y. Kanizo and H. Kaplan, \emph{Optimal representations of a traffic distribution in
+switch memories}, IEEE/ACM Transactions on Networking \textbf{28} (2020), no. 2, 930-943.
+\href{https://doi.org/10.1109/TNET.2020.2977477}{doi:10.1109/TNET.2020.2977477}.
+
+\bibitem{SRK20}
+Y. Sadeh, O. Rottenstreich and H. Kaplan, \emph{Optimal approximations for traffic distribution in bounded switch memories},
+in: Proceedings of the 16th ACM Conference CoNEXT, 2020, 309-322.
+\href{https://doi.org/10.1145/3386367.3431297}{doi:10.1145/3386367.3431297}.
+
+\bibitem{SRK22}
+Y. Sadeh, O. Rottenstreich and H. Kaplan, \emph{Optimal weighted load balancing in TCAMs}, IEEE/ACM Transactions on
+Networking \textbf{30} (2022), no. 3, 985-998. Section numbers refer to the preprint
+\href{https://arxiv.org/abs/2112.14732v1}{arXiv:2112.14732v1}.
+
+\bibitem{SRKi}
+Y. Sadeh, O. Rottenstreich and H. Kaplan, \emph{Minimal total deviation in TCAM load balancing}, in: IEEE INFOCOM 2022,
+450-459. \href{https://doi.org/10.1109/INFOCOM48880.2022.9796698}{doi:10.1109/INFOCOM48880.2022.9796698}.
+
+
+\bibitem{SRK23}
+Y. Sadeh, O. Rottenstreich and H. Kaplan, \emph{Load balancing with minimal deviation in switch memories}, IEEE Transactions
+on Network and Service Management \textbf{20} (2023), no. 4, 4283-4296.
+\href{https://doi.org/10.1109/TNSM.2023.3285749}{doi:10.1109/TNSM.2023.3285749}.
+
+\end{thebibliography}
+
+\end{document}
