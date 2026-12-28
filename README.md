@@ -5,7 +5,8 @@ By Dylan Ireland, December 2026. Not peer reviewed. Corrections are welcome: ple
 A network switch can divide its traffic among several servers with a short table of rules. If the memory has no
 room for the whole table, one can leave out the most special rules. How much worse does the split get? In 2021
 Y. Sadeh, O. Rottenstreich and H. Kaplan conjectured that no server is then off by twice as much as with the best
-table of the same length [1]. The paper in this repository, [paper.tex](paper.tex), proves the conjecture.
+table of the same length [1]. Blake Stone was the first to publish a proof, on 23 December 2026 [5]. The paper in this
+repository, [paper.tex](paper.tex), was made public two days later and gives two proofs that were found independently.
 
 ## The tables
 
@@ -90,6 +91,9 @@ How the work was made is stated in the Acknowledgments of the paper.
    (2023), 4283-4296.
 4. Y. Sadeh, O. Rottenstreich, A. Barkan, Y. Kanizo and H. Kaplan, [Optimal representations of a traffic distribution in
    switch memories](https://doi.org/10.1109/TNET.2020.2977477), *IEEE/ACM Transactions on Networking* 28 (2020), 930-943.
+5. B. Stone, [Dyadic maximum-deviation optimality of truncated
+   Niagara](https://github.com/blakestone-x/math/tree/main/Optimization/Niagara-Dyadic-Maximum-Deviation-Optimality-0734),
+   preprint, 23 December 2026.
 
 The paper has the full list of references.
 

@@ -36,9 +36,10 @@ A network switch can divide traffic among $k$ servers with a table of prefix rul
 rules. The algorithm Niagara of Kang et al.\ computes an exact table, and the simplest way to save rules is to keep only
 its first $n$ rules. Sadeh, Rottenstreich and Kaplan proved that this is optimal for the sum of the deviations of all servers.
 For the largest deviation of a single server they conjectured in 2021 that it stays below the next power of two above the
-smallest value that $n$ rules allow, so that less than a factor of two is lost. We prove this conjecture. In other words, for
-every power of two $t$ Niagara needs the smallest possible number of rules to bring all deviations below $t$. The proof is an
-induction over the powers of two, from large to small. It compares all ways of rounding the loads to multiples of $t$: a
+smallest value that $n$ rules allow, so that less than a factor of two is lost. Blake Stone published a proof of this conjecture
+on 23 December 2026. We give two proofs, which were found independently of it. The conjecture means that for
+every power of two $t$ Niagara needs the smallest possible number of rules to bring all deviations below $t$. Our first proof is an
+induction over the powers of two, from large to small, and does not use earlier theorems on Niagara. It compares all ways of rounding the loads to multiples of $t$: a
 rounding that rounds up $r$ more of the servers with the largest remainders than Niagara does needs at least $r$ more rules.
 By an example of the same authors the factor two cannot be improved. We also derive the conjecture from their theorem on the
 sum of the deviations, and ask for the best factor for a given number of servers.
@@ -145,6 +146,13 @@ For the total deviation the same authors proved that the first $n$ rules of Niag
 \cite{SRKi,SRK23}, see Theorem~\ref{thm:total} below. They remarked that a table which is optimal for one of the two
 measures is optimal for the other one up to the factor $k$, that much more seems to be true, and asked how similar the two
 measures really are \cite[Sections V and VII]{SRK23}.
+
+\subsection{An earlier proof}
+
+The conjecture was first proved by Stone \cite{Stone}, whose paper was put on GitHub on 23 December 2026. The first version of
+the present paper was made public on 25 December 2026, without knowledge of it. Stone shows the conjecture, and also that the
+first rules of Niagara reach a maximum error below a power of two as early as possible. The proof there starts from the theorem on the
+total deviation, as our second proof does. Our first proof does not need this theorem.
 
 \subsection{The result}
 
@@ -610,6 +618,10 @@ Y. Sadeh, O. Rottenstreich and H. Kaplan, \emph{Minimal total deviation in TCAM 
 Y. Sadeh, O. Rottenstreich and H. Kaplan, \emph{Load balancing with minimal deviation in switch memories}, IEEE Transactions
 on Network and Service Management \textbf{20} (2023), no. 4, 4283-4296.
 \href{https://doi.org/10.1109/TNSM.2023.3285749}{doi:10.1109/TNSM.2023.3285749}.
+
+\bibitem{Stone}
+B. Stone, \emph{Dyadic maximum-deviation optimality of truncated Niagara}, preprint, 23 December 2026. In the folder
+\file{Optimization/Niagara-Dyadic-Maximum-Deviation-Optimality-0734} of \url{https://github.com/blakestone-x/math}.
 
 \end{thebibliography}
 
