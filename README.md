@@ -61,8 +61,7 @@ example for all ways to divide 16 addresses, and compares the smallest possible 
 
     python3 second_check.py
 
-This takes less than a minute, too. It shares no code with the first program and tests the steps of the proofs. Both
-programs run on GitHub after every change.
+This takes less than a minute, too. It shares no code with the first program and tests the steps of the proofs.
 
 The programs only cover small cases. That the statement holds for all targets rests on the proof, which does not use
 them.
