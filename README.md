@@ -8,6 +8,8 @@ Y. Sadeh, O. Rottenstreich and H. Kaplan conjectured that no server is then off 
 table of the same length [1]. Blake Stone was the first to publish a proof, on 23 December 2026 [5]. The paper in this
 repository, [paper.tex](paper.tex), was made public two days later and gives two proofs that were found independently.
 
+The paper is on Hexagon: [hexagon:2612.11869](https://hexagonmath.org/2612.11869).
+
 ## The tables
 
 The switch reads a few bits of every packet, the address. A rule consists of a prefix and a server. If several
