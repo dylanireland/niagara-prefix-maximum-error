@@ -59,8 +59,8 @@ special memory, called TCAM, which compares an address with all rules at once. T
 other tasks as well, so there is room for only a few rules.
 
 Let $p_i$ be the number of addresses that server $i$ should get. The \emph{target} $p=(p_1,\dots,p_k)$ is a vector of
-nonnegative integers with sum $N$. There is always a table that gives every server exactly its share, but it may need up
-to $Wk$ rules \cite[Section V]{SRK23}. With fewer rules one has to accept errors.
+nonnegative integers with sum $N$. There is always a table with at most $Wk$ rules that gives every server exactly its share
+\cite[Section V]{SRK23}, but there may not be room for so many rules. With fewer rules one has to accept errors.
 
 \subsection{An example}\label{sec:example}
 
@@ -544,7 +544,8 @@ minimizes \eqref{eq:choice}.
 
 A proportion like $2:3:5$ leads to a real target $p$. For real targets with sum $N$ and for all $m\ge0$
 Theorem~\ref{thm:main} holds with the same proof, because $F$ is still an integer and only moves are used that are made while
-the maximum error is at least $1$. So $E_n\ge1$ implies $G_n<2E_n$, and $E_n<1$ implies $G_n<1$.
+the maximum error is at least $1$. By Lemma~\ref{lem:step}(c) these moves have size at least $1$. To define $G_n$ we let
+Niagara stop as soon as the maximum error is less than $1$. So $E_n\ge1$ implies $G_n<2E_n$, and $E_n<1$ implies $G_n<1$.
 
 \section{Open questions}\label{sec:open}
 
